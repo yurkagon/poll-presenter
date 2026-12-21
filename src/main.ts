@@ -21,6 +21,7 @@ async function bootstrap() {
   app.enableCors({ origin: corsOrigins, credentials: true });
   app.use(cookieParser());
   app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true }));
+  app.enableShutdownHooks();
   app.setGlobalPrefix('api');
 
   const buildPath = join(__dirname, '..', '..', 'build');
@@ -33,6 +34,7 @@ async function bootstrap() {
     const expressApp = app.getHttpAdapter().getInstance();
     expressApp.use((req: Request, res: Response, next: NextFunction) => {
       if (
+        (req.method !== 'GET' && req.method !== 'HEAD') ||
         req.path.startsWith('/api') ||
         req.path.startsWith('/socket.io')
       ) {
@@ -46,7 +48,7 @@ async function bootstrap() {
   }
 
   await app.listen(port);
-  console.log(`\n🤝  єФрендшіп → http://localhost:${port}\n`);
+  console.log(`Різдвяне голосування → http://localhost:${port}`);
 }
 
 bootstrap();

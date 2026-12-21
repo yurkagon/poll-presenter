@@ -1,14 +1,13 @@
 import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
-import { hash, verify } from 'argon2';
+import { verify } from 'argon2';
 import type { CookieOptions, Response } from 'express';
 import ms from 'ms';
 
 import { UserService, toSafeUser } from '../user/user.service';
 import { IS_DEV_ENV } from '../../config';
 
-import { RegisterDto } from './dto/register.dto';
 import { LoginDto } from './dto/login.dto';
 
 import { ACCESS_TOKEN_COOKIE, REFRESH_TOKEN_COOKIE } from './auth.constants';
@@ -31,22 +30,7 @@ export class AuthService {
       'JWT_REFRESH_EXPIRATION_TIME',
     );
 
-    this.COOKIE_DOMAIN = this.configService.getOrThrow<string>('COOKIE_DOMAIN');
-  }
-
-  public async register(res: Response, registerDto: RegisterDto) {
-    const { password, ...userData } = registerDto;
-    const hashedPassword = await hash(password);
-
-    const user = await this.userService.create({
-      ...userData,
-      password: hashedPassword,
-    });
-
-    const { accessToken, refreshToken } = await this.generateTokens(user.id);
-    this.setAuthCookies(res, accessToken, refreshToken);
-
-    return { user: toSafeUser(user) };
+    this.COOKIE_DOMAIN = this.configService.get<string>('COOKIE_DOMAIN') || undefined;
   }
 
   public async login(res: Response, loginDto: LoginDto) {
@@ -132,7 +116,7 @@ export class AuthService {
       httpOnly: true,
       secure: !IS_DEV_ENV,
       domain: this.COOKIE_DOMAIN,
-      sameSite: IS_DEV_ENV ? 'lax' : 'none',
+      sameSite: 'lax',
     };
   }
 }

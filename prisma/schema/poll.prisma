@@ -1,0 +1,33 @@
+model Candidate {
+  id        String   @id @default(uuid()) @db.Uuid
+  firstName String   @map("first_name") @db.VarChar(60)
+  lastName  String   @map("last_name") @db.VarChar(60)
+  createdAt DateTime @default(now()) @map("created_at")
+  votes     Vote[]
+
+  @@map("candidates")
+  @@schema("christmas_vote")
+}
+
+model Vote {
+  telegramId    BigInt    @id @map("telegram_id")
+  firstName     String    @map("first_name")
+  lastName      String?   @map("last_name")
+  username      String?
+  createdAt     DateTime  @default(now()) @map("created_at")
+  candidateId   String    @map("candidate_id") @db.Uuid
+  candidate     Candidate @relation(fields: [candidateId], references: [id], onDelete: Restrict)
+
+  @@index([candidateId, createdAt])
+  @@map("votes")
+  @@schema("christmas_vote")
+}
+
+model DisplaySettings {
+  id          Int     @id
+  showRanking Boolean @default(true) @map("show_ranking")
+  showQr      Boolean @default(true) @map("show_qr")
+
+  @@map("display_settings")
+  @@schema("christmas_vote")
+}

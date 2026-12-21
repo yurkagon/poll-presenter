@@ -1,46 +1,18 @@
-import { io, Socket } from 'socket.io-client';
 import { useEffect } from 'react';
-import type {
-  GameState,
-  EventSnapshot,
-  LobbySnapshot,
-  VoteProgress,
-  JuryScoreDto,
-  LeaderboardDto,
-  EuroRevealEntry,
-  PresenceRole,
-} from '@shared/types';
-import { WS_EVENTS } from '@shared/types';
+import { io } from 'socket.io-client';
 
-const socket: Socket = io({ path: '/socket.io', transports: ['websocket', 'polling'] });
+import { POLL_UPDATED } from '@shared/types';
 
-export function joinLive(role: PresenceRole, deviceId?: string) {
-  const emit = () => socket.emit(WS_EVENTS.PRESENCE_JOIN, { role, deviceId });
-  if (socket.connected) emit();
-  socket.on('connect', emit);
-}
-
-/** Subscribe to a socket event for the lifetime of a React component. */
-export function useSocketEvent<T>(event: string, handler: (payload: T) => void) {
+export function useLivePoll(refresh: () => void) {
   useEffect(() => {
-    socket.on(event, handler as (p: unknown) => void);
+    const socket = io({ transports: ['websocket'], autoConnect: false });
+    socket.on('connect', refresh);
+    socket.on(POLL_UPDATED, refresh);
+    socket.connect();
     return () => {
-      socket.off(event, handler as (p: unknown) => void);
+      socket.off('connect', refresh);
+      socket.off(POLL_UPDATED, refresh);
+      socket.disconnect();
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [event, handler]);
+  }, [refresh]);
 }
-
-export const EV = WS_EVENTS;
-
-export type {
-  GameState,
-  EventSnapshot,
-  LobbySnapshot,
-  VoteProgress,
-  JuryScoreDto,
-  LeaderboardDto,
-  EuroRevealEntry,
-};
-
-export { socket };

@@ -1,136 +1,48 @@
-# єФрендшіп
+# Найкращий різдвяний образ
 
-Інтерактивна гра для табору (у стилі Mentimeter/Kahoot + оформлення «Дія»): ведучий-адмін керує спільним екраном, учасники сканують QR і голосують зі своїх телефонів у реальному часі.
+Голосування на одну подію. Загальний QR направляє в Telegram-бот, а іменне запрошення для сторіс відкриває картку конкретного гостя. Кожен Telegram-акаунт може віддати один голос. Стейдж показує до п’яти учасників із найбільшою кількістю голосів.
 
-Стек: **NestJS + Socket.IO + Prisma 7 + PostgreSQL + Redis** (бекенд) та **React + Vite + Tailwind** (фронтенд) — один моно-репозиторій.
+## Екрани
 
----
-
-## Вимоги
-
-- **Node.js 24** (див. `.nvmrc` → `nvm use`)
-- **Docker** + Docker Compose (для PostgreSQL і Redis)
-
----
+| Шлях | Призначення |
+| --- | --- |
+| `/present` | Стейдж із топ-5 і загальним QR |
+| `/admin` | Панель ведучого, список учасників і голоси за кожного |
+| `/vote` | Telegram Mini App і завантаження іменних карток PNG |
 
 ## Локальний запуск
 
-### 1. Залежності та змінні оточення
+Потрібні Node.js 24 і PostgreSQL. Для локальної бази можна використати Docker.
 
 ```bash
-npm install
+npm ci
 cp .env.example .env
-```
-
-`.env` за замовчуванням уже налаштований під локальний docker-compose (порти 3000/5173/5432/6379). За потреби зміни `JWT_SECRET` тощо.
-
-### 2. База даних (Postgres + Redis)
-
-```bash
-npm run db        # підняти контейнери
-# npm run db:down # зупинити
-```
-
-Дані зберігаються локально в `./storage/db/postgres` та `./storage/db/redis` — переносяться разом з проектом.
-
-### 3. Міграції, клієнт Prisma і сид
-
-```bash
-npx prisma migrate dev     # застосувати міграції
-npx prisma generate        # згенерувати Prisma-клієнт
-npx prisma db seed         # 7 команд, дні та адмін-акаунт
-```
-
-Сид створює адміна `admin` / `admin12345` (змінюється через `SEED_ADMIN_NICKNAME` / `SEED_ADMIN_PASSWORD`).
-
-### 4. Запуск у dev-режимі
-
-```bash
+npm run db
+npm run prisma:generate
+npm run prisma:deploy
+npx prisma db seed
 npm run dev
 ```
 
-Піднімає одночасно бекенд (NestJS, `:3000`) і фронтенд (Vite, `:5173`). Vite проксує `/api` та `/socket.io` на `:3000`.
+Відкрий `http://localhost:5173`. Vite проксує API й Socket.IO на бекенд NestJS на порту 3000. Посів додає вісім вигаданих учасників та адміна `admin` з паролем `123456`. Для іншого пароля задай `SEED_ADMIN_PASSWORD` перед першим посівом.
 
-Відкрий у браузері:
+### Supabase
 
-| Роль | URL |
-| --- | --- |
-| Головна | http://localhost:5173 |
-| Панель ведучого | http://localhost:5173/login |
-| Спільний екран | http://localhost:5173/present |
-| Телефон учасника | http://localhost:5173/join |
+Задай серверний `DATABASE_URL` через transaction pooler на порту 6543 з `pgbouncer=true`, а `DIRECT_URL` через session pooler на порту 5432. Додай `schema=christmas_vote` до обох URL. Міграції й посів працюють у цій схемі.
 
-Корисне: `npm run prisma:studio` — GUI для БД.
+Для TLS із перевіркою сертифіката додай `sslmode=verify-full&sslrootcert=/path/to/prod-ca-2021.crt` до обох URL. Сертифікат доступний у налаштуваннях бази Supabase. [Документація Supabase](https://supabase.com/docs/guides/platform/ssl-enforcement)
 
----
+## Запуск із Telegram
 
-## Продакшн
+1. Задай у серверному оточенні `PUBLIC_URL` із публічною HTTPS-адресою, додай її до `CORS_ORIGINS` і задай випадкові значення для `JWT_SECRET` та `TELEGRAM_WEBHOOK_SECRET`.
+2. Додай `TELEGRAM_BOT_USERNAME` та `TELEGRAM_BOT_TOKEN`. У BotFather вкажи `<PUBLIC_URL>/vote` як URL головного Mini App.
+3. Збери та запусти застосунок. HTTPS-проксі має передавати WebSocket-з’єднання до NestJS.
 
-У проді NestJS сам віддає зібраний фронтенд (`build/`) як SPA і обслуговує API на `PORT` — окремий веб-сервер для статики не потрібен.
+   ```bash
+   npm run build
+   NODE_ENV=production npm run start
+   ```
 
-### 1. Змінні оточення
+4. Зареєструй webhook командою `npm run telegram:setup`. На `/start` бот покаже кнопку «Відкрити голосування». Іменні запрошення використовують прямі посилання головного Mini App. [Документація Telegram](https://core.telegram.org/bots/webapps#launching-the-main-mini-app)
 
-Задай на сервері (не коміть у git) щонайменше:
-
-```bash
-PORT=3000
-CORS_ORIGINS=https://your-domain            # реальні origin-и через кому
-DATABASE_URL=postgresql://user:pass@host:5432/db?schema=public
-REDIS_HOST=...            REDIS_PORT=6379      REDIS_PASSWORD=...
-JWT_SECRET=<довгий-випадковий-рядок>
-JWT_EXPIRATION_TIME=15m   JWT_REFRESH_EXPIRATION_TIME=7d
-COOKIE_DOMAIN=your-domain
-SEED_ADMIN_PASSWORD=<надійний-пароль>        # якщо запускатимеш сид
-NODE_ENV=production
-```
-
-> `NODE_ENV=production` вмикає `secure` + `SameSite=None` для auth-cookie — тобто застосунок має віддаватися лише через **HTTPS**.
-
-### 2. Міграції та сид (одноразово при деплої)
-
-```bash
-npx prisma generate
-npx prisma migrate deploy    # застосовує наявні міграції без інтерактиву
-npx prisma db seed           # лише при першому розгортанні
-```
-
-### 3. Збірка та запуск
-
-```bash
-npm ci
-npm run build      # frontend → build/, backend → dist/
-npm run start      # node dist/src/main  (простий запуск)
-```
-
-або під керуванням процес-менеджера **pm2**:
-
-```bash
-npm run prod       # build + pm2 start dist/src/main.js --name poll-presenter
-```
-
-Після запуску застосунок доступний на `http://<host>:<PORT>` (за ним постав reverse-proxy з HTTPS, напр. Nginx/Caddy, і додай його origin у `CORS_ORIGINS`).
-
-### Оновлення на проді
-
-```bash
-git pull
-npm ci
-npx prisma migrate deploy
-npm run build
-pm2 restart poll-presenter
-```
-
----
-
-## Корисні скрипти
-
-| Команда | Призначення |
-| --- | --- |
-| `npm run dev` | Dev: Nest (`:3000`) + Vite (`:5173`) |
-| `npm run build` | Зібрати фронтенд і бекенд |
-| `npm run start` | Запустити зібраний бекенд |
-| `npm run prod` | Build + запуск через pm2 |
-| `npm run db` / `db:down` | Підняти / зупинити Postgres + Redis |
-| `npm run prisma:migrate` | `prisma migrate dev` |
-| `npm run prisma:generate` | Згенерувати Prisma-клієнт |
-| `npm run prisma:studio` | GUI для БД |
+Для генерації PNG на сервері потрібен системний шрифт із кирилицею, наприклад DejaVu Sans.
