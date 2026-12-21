@@ -62,6 +62,8 @@ export const api = {
       request<Candidate>('/admin/candidates', json('POST', { firstName, lastName }), true),
     renameCandidate: (id: string, firstName: string, lastName: string) =>
       request<Candidate>(`/admin/candidates/${id}`, json('PATCH', { firstName, lastName }), true),
+    removeCandidate: (id: string) =>
+      request<void>(`/admin/candidates/${id}`, { method: 'DELETE' }, true),
     voters: (id: string, signal?: AbortSignal) =>
       request<TelegramVoter[]>(`/admin/candidates/${id}/voters`, { signal }, true),
     display: (signal?: AbortSignal) => request<DisplaySettings>('/admin/display', { signal }, true),

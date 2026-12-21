@@ -178,6 +178,10 @@ export function ParticipantPage() {
         setError('З цього акаунта вже проголосували.');
       } else if (error instanceof ApiError && error.status === 401) {
         setError('Сеанс завершився. Відкрий голосування з Telegram ще раз.');
+      } else if (error instanceof ApiError && error.status === 404) {
+        await load().catch(() => null);
+        setSelectedId(null);
+        setError('Цього учасника знято з голосування. Обери когось зі списку.');
       } else {
         setError('Не вдалося підтвердити голос. Спробуй ще раз.');
       }
@@ -202,10 +206,10 @@ export function ParticipantPage() {
         )}
         {!snapshot && initData !== '' && !loadError && <p role="status">Завантаження…</p>}
         {error && <p className="error" role="alert">{error}</p>}
-        {votedFor && (
+        {snapshot?.votedForId && (
           <div className="panel phone-panel voted" role="status">
             <strong>Голос зараховано</strong>
-            <p>{votedFor.firstName} {votedFor.lastName}</p>
+            <p>{votedFor ? `${votedFor.firstName} ${votedFor.lastName}` : 'Учасника знято з голосування.'}</p>
           </div>
         )}
         {selected && !snapshot.votedForId ? (

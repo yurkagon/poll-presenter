@@ -24,6 +24,41 @@ function CandidateNameFields({ candidate }: { candidate?: Candidate }) {
   </>;
 }
 
+function RemoveCandidateModal({ candidate, close, removed }: {
+  candidate: Candidate;
+  close: () => void;
+  removed: () => void;
+}) {
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState(false);
+
+  async function confirm() {
+    setPending(true);
+    setError(false);
+    try {
+      await api.admin.removeCandidate(candidate.id);
+      removed();
+    } catch {
+      setError(true);
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <Modal title="Видалити учасника?" onClose={close}>
+      <p>{candidate.firstName} {candidate.lastName} зникне зі списку й рейтингу. Ті, хто вже проголосував за цього учасника, повторно проголосувати не зможуть.</p>
+      {error && <p className="error" role="alert">Не вдалося видалити учасника. Спробуй ще раз.</p>}
+      <div className="button-row">
+        <button className="button secondary" type="button" onClick={close} disabled={pending}>Скасувати</button>
+        <button className="button danger" type="button" onClick={confirm} disabled={pending}>
+          {pending ? 'Видаляємо…' : 'Так, видалити'}
+        </button>
+      </div>
+    </Modal>
+  );
+}
+
 function EditCandidateModal({ candidate, close, saved }: {
   candidate: Candidate;
   close: () => void;
@@ -113,6 +148,7 @@ export function AdminPage() {
   const [settings, setSettings] = useState<DisplaySettings>(null);
   const [openCandidateId, setOpenCandidateId] = useState<string>(null);
   const [editing, setEditing] = useState<Candidate>(null);
+  const [removing, setRemoving] = useState<Candidate>(null);
   const [loadError, setLoadError] = useState(false);
   const [formError, setFormError] = useState('');
   const [displayError, setDisplayError] = useState('');
@@ -252,8 +288,12 @@ export function AdminPage() {
                       {candidate.firstName} {candidate.lastName}
                     </button></td>
                     <td><strong className="gold">{candidate.votes}</strong></td>
-                    <td><button className="button secondary compact" type="button" onClick={() => setEditing(candidate)}
-                      aria-label={`Редагувати · ${candidate.firstName} ${candidate.lastName}`}>Редагувати</button></td>
+                    <td><div className="roster-actions">
+                      <button className="button secondary compact" type="button" onClick={() => setEditing(candidate)}
+                        aria-label={`Редагувати · ${candidate.firstName} ${candidate.lastName}`}>Редагувати</button>
+                      <button className="button secondary compact" type="button" onClick={() => setRemoving(candidate)}
+                        aria-label={`Видалити · ${candidate.firstName} ${candidate.lastName}`}>Видалити</button>
+                    </div></td>
                   </tr>
                 ))}
               </tbody>
@@ -264,6 +304,10 @@ export function AdminPage() {
       {openCandidate && <VotersModal candidate={openCandidate} close={() => setOpenCandidateId(null)} />}
       {editing && <EditCandidateModal candidate={editing} close={() => setEditing(null)} saved={() => {
         setEditing(null);
+        refresh();
+      }} />}
+      {removing && <RemoveCandidateModal candidate={removing} close={() => setRemoving(null)} removed={() => {
+        setRemoving(null);
         refresh();
       }} />}
     </ChristmasFrame>

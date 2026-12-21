@@ -1,5 +1,5 @@
 import {
-  Body, Controller, Get, Headers, HttpCode, Param, ParseUUIDPipe, Patch, Post, Query, Res, StreamableFile,
+  Body, Controller, Delete, Get, Headers, HttpCode, Param, ParseUUIDPipe, Patch, Post, Query, Res, StreamableFile,
 } from '@nestjs/common';
 import type { Response } from 'express';
 
@@ -89,6 +89,13 @@ export class PollController {
     const candidate = await this.poll.renameCandidate(id, names);
     this.realtime.notifyPollUpdated();
     return candidate;
+  }
+
+  @Authorization()
+  @Delete('admin/candidates/:id')
+  @HttpCode(204)
+  async removeCandidate(@Param('id', ParseUUIDPipe) id: string) {
+    if (await this.poll.removeCandidate(id)) this.realtime.notifyPollUpdated();
   }
 
   @Authorization()
