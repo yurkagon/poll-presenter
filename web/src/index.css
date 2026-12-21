@@ -131,6 +131,23 @@ input::placeholder { color: var(--muted); }
 .edit-form { display: grid; gap: 14px; }
 
 .stage .brand-bar { justify-content: center; }
+.stage .ornament {
+  position: relative;
+  background: none;
+}
+
+.stage .ornament::before {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  height: 36px;
+  background: url("/ornament.svg") repeat-x center / auto 100%;
+  pointer-events: none;
+}
+
+.stage .ornament:first-child::before { top: 0; }
+.stage .ornament:last-child::before { bottom: 0; }
+
 .stage-main {
   flex: 1;
   display: grid;
