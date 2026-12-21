@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 
-import type { DisplaySettings, RankedCandidate, TelegramVoter } from '@shared/types';
+import type { Candidate, DisplaySettings, RankedCandidate, TelegramVoter } from '@shared/types';
 import { ChristmasFrame } from '@/components/ChristmasFrame';
 import { Modal } from '@/components/Modal';
 import { ApiError, api } from '@/lib/api';
@@ -16,6 +16,53 @@ const displayFields = [
 const eventTime = new Intl.DateTimeFormat('uk-UA', {
   dateStyle: 'short', timeStyle: 'short', timeZone: 'Europe/Kyiv',
 });
+
+function CandidateNameFields({ candidate }: { candidate?: Candidate }) {
+  return <>
+    <label>Ім’я<input name="firstName" defaultValue={candidate?.firstName} maxLength={60} required /></label>
+    <label>Прізвище<input name="lastName" defaultValue={candidate?.lastName} maxLength={60} required /></label>
+  </>;
+}
+
+function EditCandidateModal({ candidate, close, saved }: {
+  candidate: Candidate;
+  close: () => void;
+  saved: () => void;
+}) {
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+
+  async function rename(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const fields = new FormData(event.currentTarget);
+    const firstName = String(fields.get('firstName')).trim();
+    const lastName = String(fields.get('lastName')).trim();
+    if (!firstName || !lastName) {
+      setError('Введи ім’я та прізвище.');
+      return;
+    }
+    setSaving(true);
+    setError('');
+    try {
+      await api.admin.renameCandidate(candidate.id, firstName, lastName);
+      saved();
+    } catch {
+      setError('Не вдалося зберегти зміни. Спробуй ще раз.');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <Modal title="Редагувати учасника" onClose={close}>
+      <form className="edit-form" onSubmit={rename}>
+        <CandidateNameFields candidate={candidate} />
+        {error && <p className="error" role="alert">{error}</p>}
+        <button className="button" disabled={saving}>{saving ? 'Зберігаємо…' : 'Зберегти'}</button>
+      </form>
+    </Modal>
+  );
+}
 
 function VotersModal({ candidate, close }: { candidate: RankedCandidate; close: () => void }) {
   const [voters, setVoters] = useState<TelegramVoter[]>(null);
@@ -64,7 +111,8 @@ export function AdminPage() {
   const navigate = useNavigate();
   const [candidates, setCandidates] = useState<RankedCandidate[]>(null);
   const [settings, setSettings] = useState<DisplaySettings>(null);
-  const [openCandidate, setOpenCandidate] = useState<RankedCandidate>(null);
+  const [openCandidateId, setOpenCandidateId] = useState<string>(null);
+  const [editing, setEditing] = useState<Candidate>(null);
   const [loadError, setLoadError] = useState(false);
   const [formError, setFormError] = useState('');
   const [displayError, setDisplayError] = useState('');
@@ -152,6 +200,7 @@ export function AdminPage() {
   }
 
   const normalizedQuery = query.trim().toLocaleLowerCase('uk');
+  const openCandidate = candidates?.find(candidate => candidate.id === openCandidateId);
   const filtered = candidates?.filter(({ firstName, lastName }) =>
     [`${firstName} ${lastName}`, `${lastName} ${firstName}`].some(name => name.toLocaleLowerCase('uk').includes(normalizedQuery)));
 
@@ -178,8 +227,7 @@ export function AdminPage() {
           <section className="panel admin-panel" aria-labelledby="add-heading">
             <h2 id="add-heading">Додати учасника</h2>
             <form className="add-form" onSubmit={addCandidate}>
-              <label>Ім’я<input name="firstName" maxLength={60} required /></label>
-              <label>Прізвище<input name="lastName" maxLength={60} required /></label>
+              <CandidateNameFields />
               <button className="button" disabled={adding}>{adding ? 'Додаємо…' : 'Додати'}</button>
             </form>
             {formError && <p className="error" role="alert">{formError}</p>}
@@ -196,14 +244,16 @@ export function AdminPage() {
           {filtered?.length === 0 && <p className="muted">Учасників не знайдено.</p>}
           {!!filtered?.length && (
             <table>
-              <thead><tr><th scope="col">Учасник</th><th scope="col">Голосів</th></tr></thead>
+              <thead><tr><th scope="col">Учасник</th><th scope="col">Голосів</th><th scope="col">Дії</th></tr></thead>
               <tbody>
                 {filtered.map(candidate => (
                   <tr key={candidate.id}>
-                    <td><button className="text-button" type="button" onClick={() => setOpenCandidate(candidate)}>
+                    <td><button className="text-button" type="button" onClick={() => setOpenCandidateId(candidate.id)}>
                       {candidate.firstName} {candidate.lastName}
                     </button></td>
                     <td><strong className="gold">{candidate.votes}</strong></td>
+                    <td><button className="button secondary compact" type="button" onClick={() => setEditing(candidate)}
+                      aria-label={`Редагувати · ${candidate.firstName} ${candidate.lastName}`}>Редагувати</button></td>
                   </tr>
                 ))}
               </tbody>
@@ -211,7 +261,11 @@ export function AdminPage() {
           )}
         </section>
       </main>
-      {openCandidate && <VotersModal candidate={openCandidate} close={() => setOpenCandidate(null)} />}
+      {openCandidate && <VotersModal candidate={openCandidate} close={() => setOpenCandidateId(null)} />}
+      {editing && <EditCandidateModal candidate={editing} close={() => setEditing(null)} saved={() => {
+        setEditing(null);
+        refresh();
+      }} />}
     </ChristmasFrame>
   );
 }

@@ -60,6 +60,8 @@ export const api = {
     candidates: (signal?: AbortSignal) => request<RankedCandidate[]>('/admin/candidates', { signal }, true),
     addCandidate: (firstName: string, lastName: string) =>
       request<Candidate>('/admin/candidates', json('POST', { firstName, lastName }), true),
+    renameCandidate: (id: string, firstName: string, lastName: string) =>
+      request<Candidate>(`/admin/candidates/${id}`, json('PATCH', { firstName, lastName }), true),
     voters: (id: string, signal?: AbortSignal) =>
       request<TelegramVoter[]>(`/admin/candidates/${id}/voters`, { signal }, true),
     display: (signal?: AbortSignal) => request<DisplaySettings>('/admin/display', { signal }, true),

@@ -7,8 +7,8 @@ import { ApiError, api } from '@/lib/api';
 import { loadTelegramWebApp, telegramWebApp } from '@/lib/telegram';
 
 function Invitation({ candidate, close }: { candidate: Candidate; close: () => void }) {
-  const file = `/api/candidates/${candidate.id}/story.png`;
   const name = `${candidate.firstName} ${candidate.lastName}`;
+  const file = `/api/candidates/${candidate.id}/story.png?v=${encodeURIComponent(name)}`;
   const telegram = telegramWebApp();
   const nativeDownload = telegram?.downloadFile && telegram.isVersionAtLeast('8.0');
   const [url, setUrl] = useState('');
@@ -44,11 +44,11 @@ function Invitation({ candidate, close }: { candidate: Candidate; close: () => v
       <img className="story-preview" src={file} alt={`Голосуйте за мене — ${name}`} width={270} height={480} />
       {nativeDownload ? (
         <button className="button" type="button" onClick={() => telegram.downloadFile({
-          url: new URL(`${file}?download=1`, window.location.origin).href,
+          url: new URL(`${file}&download=1`, window.location.origin).href,
           file_name: 'rizdvianyi-obraz.png',
         })}>Завантажити картинку</button>
       ) : (
-        <a className="button" href={`${file}?download=1`} download="rizdvianyi-obraz.png">Завантажити картинку</a>
+        <a className="button" href={`${file}&download=1`} download="rizdvianyi-obraz.png">Завантажити картинку</a>
       )}
       {linkError && <p className="error" role="alert">Не вдалося завантажити посилання.</p>}
       {!url && !linkError && <p role="status">Завантажуємо посилання…</p>}
@@ -80,7 +80,7 @@ export function ParticipantPage() {
   const [joinUrl, setJoinUrl] = useState<string>(null);
   const [joinLoaded, setJoinLoaded] = useState(false);
   const [selectedId, setSelectedId] = useState<string>(null);
-  const [invitation, setInvitation] = useState<Candidate>(null);
+  const [invitationId, setInvitationId] = useState<string>(null);
   const [error, setError] = useState('');
   const [loadError, setLoadError] = useState(false);
   const [voting, setVoting] = useState(false);
@@ -96,7 +96,10 @@ export function ParticipantPage() {
 
   const load = useCallback(async (signal?: AbortSignal) => {
     const next = await api.miniApp(initData, signal);
-    if (!signal?.aborted) setSnapshot(next);
+    if (!signal?.aborted) {
+      // A refresh that started before a vote was saved must keep its receipt.
+      setSnapshot(previous => ({ ...next, votedForId: previous?.votedForId ?? next.votedForId }));
+    }
     return next;
   }, [initData]);
 
@@ -111,15 +114,41 @@ export function ParticipantPage() {
         telegram.setHeaderColor('#1b1b1d');
         telegram.setBackgroundColor('#1b1b1d');
       }
-      load(request.signal).then(next => {
-        if (!request.signal.aborted && !next.votedForId) setSelectedId(next.invitedCandidateId);
-      }).catch(error => {
-        if (request.signal.aborted) return;
-        setLoadError(true);
-        setError(error instanceof ApiError && error.status === 401
-          ? 'Сеанс завершився. Відкрий голосування з Telegram ще раз.'
-          : 'Не вдалося завантажити голосування. Спробуй відкрити його ще раз.');
-      });
+      let hydrated = false;
+      let inFlight = false;
+      let expired = false;
+      async function refresh() {
+        if (inFlight || expired || document.hidden) return;
+        inFlight = true;
+        try {
+          const next = await load(request.signal);
+          if (!request.signal.aborted && !hydrated) {
+            hydrated = true;
+            setLoadError(false);
+            setError('');
+            if (!next.votedForId) setSelectedId(next.invitedCandidateId);
+          }
+        } catch (error) {
+          if (request.signal.aborted) return;
+          expired = error instanceof ApiError && error.status === 401;
+          if (expired || !hydrated) {
+            setLoadError(true);
+            setError(expired
+              ? 'Сеанс завершився. Відкрий голосування з Telegram ще раз.'
+              : 'Не вдалося завантажити голосування. Оновлюємо…');
+          }
+        } finally {
+          inFlight = false;
+        }
+      }
+      refresh();
+      const interval = window.setInterval(refresh, 3000);
+      document.addEventListener('visibilitychange', refresh);
+      return () => {
+        request.abort();
+        window.clearInterval(interval);
+        document.removeEventListener('visibilitychange', refresh);
+      };
     } else {
       api.joinLink(request.signal).then(({ url }) => {
         if (request.signal.aborted) return;
@@ -132,6 +161,7 @@ export function ParticipantPage() {
 
   const selected = snapshot?.candidates.find(candidate => candidate.id === selectedId);
   const votedFor = snapshot?.candidates.find(candidate => candidate.id === snapshot.votedForId);
+  const invitation = snapshot?.candidates.find(candidate => candidate.id === invitationId);
 
   async function confirmVote() {
     if (!selected || voting || snapshot.votedForId) return;
@@ -203,7 +233,7 @@ export function ParticipantPage() {
                     : <button className="text-button candidate-name" type="button" onClick={() => setSelectedId(candidate.id)}>
                       {candidate.firstName} {candidate.lastName}
                     </button>}
-                  <button className="button secondary compact" type="button" onClick={() => setInvitation(candidate)}
+                  <button className="button secondary compact" type="button" onClick={() => setInvitationId(candidate.id)}
                     aria-label={`QR для сторіс · ${candidate.firstName} ${candidate.lastName}`}>QR</button>
                 </li>
               ))}
@@ -211,7 +241,7 @@ export function ParticipantPage() {
           </section>
         )}
       </main>
-      {invitation && <Invitation candidate={invitation} close={() => setInvitation(null)} />}
+      {invitation && <Invitation candidate={invitation} close={() => setInvitationId(null)} />}
     </ChristmasFrame>
   );
 }

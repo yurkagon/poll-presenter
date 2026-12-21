@@ -28,6 +28,17 @@ export class PollService {
     return this.prisma.candidate.create({ data, select: candidateFields });
   }
 
+  async renameCandidate(id: string, data: CreateCandidateDto): Promise<Candidate> {
+    try {
+      return await this.prisma.candidate.update({ where: { id }, data, select: candidateFields });
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2025') {
+        throw new NotFoundException('Participant not found');
+      }
+      throw error;
+    }
+  }
+
   async getDisplay(): Promise<DisplaySettings> {
     return await this.prisma.displaySettings.findUnique({
       where: { id: displayId },

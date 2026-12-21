@@ -62,7 +62,7 @@ export class PollController {
     const candidate = await this.poll.getCandidate(id);
     const png = await renderStory(candidate, this.telegram.invitationUrl(id));
     response.setHeader('Access-Control-Allow-Origin', 'https://web.telegram.org');
-    response.setHeader('Cache-Control', 'public, max-age=300');
+    response.setHeader('Cache-Control', 'no-cache');
     return new StreamableFile(png, {
       type: 'image/png',
       disposition: download === '1' ? 'attachment; filename="rizdvianyi-obraz.png"' : 'inline',
@@ -81,6 +81,14 @@ export class PollController {
     const added = await this.poll.addCandidate(candidate);
     this.realtime.notifyPollUpdated();
     return added;
+  }
+
+  @Authorization()
+  @Patch('admin/candidates/:id')
+  async renameCandidate(@Param('id', ParseUUIDPipe) id: string, @Body() names: CreateCandidateDto) {
+    const candidate = await this.poll.renameCandidate(id, names);
+    this.realtime.notifyPollUpdated();
+    return candidate;
   }
 
   @Authorization()
