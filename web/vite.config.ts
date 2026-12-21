@@ -4,7 +4,7 @@ import path from 'node:path';
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, path.resolve(__dirname, '..'), '');
-  const backend = `http://localhost:${process.env.PORT || env.PORT || '3000'}`;
+  const backend = `http://localhost:${process.env.PORT || env.PORT || '3011'}`;
 
   return {
     root: path.resolve(__dirname),

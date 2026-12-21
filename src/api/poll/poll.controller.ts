@@ -47,6 +47,12 @@ export class PollController {
     return { votedForId: vote.candidateId };
   }
 
+  @Get('candidates/:id/invitation')
+  async invitation(@Param('id', ParseUUIDPipe) id: string) {
+    await this.poll.getCandidate(id);
+    return { url: this.telegram.invitationUrl(id) };
+  }
+
   @Get('candidates/:id/story.png')
   async story(
     @Param('id', ParseUUIDPipe) id: string,

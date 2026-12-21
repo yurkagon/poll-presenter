@@ -58,9 +58,11 @@ export async function renderStory(candidate: Candidate, invitationUrl: string) {
   drawing.fillStyle = '#fff';
   drawing.font = 'bold 46px sans-serif';
   drawing.fillText('Скануй і голосуй', width / 2, 1574);
+  const link = new URL(invitationUrl);
   drawing.fillStyle = '#cfcbd6';
-  drawing.font = '34px sans-serif';
-  drawing.fillText('Найкращий різдвяний образ', width / 2, 1640);
+  drawing.font = '30px monospace';
+  drawing.fillText(link.origin + link.pathname, width / 2, 1634, 940);
+  drawing.fillText(link.search, width / 2, 1676, 940);
 
   return canvas.encode('png');
 }

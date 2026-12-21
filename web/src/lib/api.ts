@@ -50,6 +50,8 @@ export const api = {
   },
   stage: (signal?: AbortSignal) => request<StageSnapshot>('/stage', { signal }),
   joinLink: (signal?: AbortSignal) => request<{ url: string | null }>('/telegram/link', { signal }),
+  invitation: (id: string, signal?: AbortSignal) =>
+    request<{ url: string }>(`/candidates/${id}/invitation`, { signal }),
   miniApp: (initData: string, signal?: AbortSignal) =>
     request<MiniAppSnapshot>('/miniapp', miniAppRequest(initData, { signal })),
   vote: (initData: string, candidateId: string) =>

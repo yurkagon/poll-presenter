@@ -24,7 +24,7 @@ npx prisma db seed
 npm run dev
 ```
 
-Відкрий `http://localhost:5173`. Vite проксує API й Socket.IO на бекенд NestJS на порту 3000. Посів додає вісім вигаданих учасників та адміна `admin` з паролем `123456`. Для іншого пароля задай `SEED_ADMIN_PASSWORD` перед першим посівом.
+Відкрий `http://localhost:5173`. Vite проксує API й Socket.IO на бекенд NestJS на порту `3011`. Посів додає вісім вигаданих учасників та адміна `admin` з паролем `123456`. Для іншого пароля задай `SEED_ADMIN_PASSWORD` перед першим посівом.
 
 ### Supabase
 
@@ -36,7 +36,7 @@ npm run dev
 
 1. Задай у серверному оточенні `PUBLIC_URL` із публічною HTTPS-адресою, додай її до `CORS_ORIGINS` і задай випадкові значення для `JWT_SECRET` та `TELEGRAM_WEBHOOK_SECRET`.
 2. Додай `TELEGRAM_BOT_USERNAME` та `TELEGRAM_BOT_TOKEN`. У BotFather вкажи `<PUBLIC_URL>/vote` як URL головного Mini App.
-3. Збери та запусти застосунок. HTTPS-проксі має передавати WebSocket-з’єднання до NestJS.
+3. Збери та запусти застосунок із `PORT=3011` у серверному оточенні. Спрямуй HTTPS-проксі на `3011` і ввімкни проксіювання WebSocket для `/socket.io`.
 
    ```bash
    npm run build

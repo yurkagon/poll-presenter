@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import type { Candidate, MiniAppSnapshot } from '@shared/types';
 import { ChristmasFrame } from '@/components/ChristmasFrame';
@@ -11,6 +11,33 @@ function Invitation({ candidate, close }: { candidate: Candidate; close: () => v
   const name = `${candidate.firstName} ${candidate.lastName}`;
   const telegram = telegramWebApp();
   const nativeDownload = telegram?.downloadFile && telegram.isVersionAtLeast('8.0');
+  const [url, setUrl] = useState('');
+  const [linkError, setLinkError] = useState(false);
+  const [copyStatus, setCopyStatus] = useState('');
+  const linkInput = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    const request = new AbortController();
+    api.invitation(candidate.id, request.signal)
+      .then(({ url }) => { if (!request.signal.aborted) setUrl(url); })
+      .catch(() => { if (!request.signal.aborted) setLinkError(true); });
+    return () => request.abort();
+  }, [candidate.id]);
+
+  async function copyLink() {
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopyStatus('Посилання скопійовано.');
+    } catch {
+      linkInput.current?.focus();
+      linkInput.current?.select();
+      setCopyStatus('Посилання виділено. Скопіюй його вручну.');
+    }
+  }
+
+  const shareUrl = 'https://t.me/share/url?' + new URLSearchParams({
+    url, text: `Голосуйте за мене — ${name}`,
+  });
 
   return (
     <Modal title={`QR для сторіс · ${name}`} onClose={close}>
@@ -19,9 +46,29 @@ function Invitation({ candidate, close }: { candidate: Candidate; close: () => v
         <button className="button" type="button" onClick={() => telegram.downloadFile({
           url: new URL(`${file}?download=1`, window.location.origin).href,
           file_name: 'rizdvianyi-obraz.png',
-        })}>Завантажити PNG</button>
+        })}>Завантажити картинку</button>
       ) : (
-        <a className="button" href={`${file}?download=1`} download="rizdvianyi-obraz.png">Завантажити PNG</a>
+        <a className="button" href={`${file}?download=1`} download="rizdvianyi-obraz.png">Завантажити картинку</a>
+      )}
+      {linkError && <p className="error" role="alert">Не вдалося завантажити посилання.</p>}
+      {!url && !linkError && <p role="status">Завантажуємо посилання…</p>}
+      {url && (
+        <div className="invitation-link">
+          <label>
+            Посилання для голосування
+            <input ref={linkInput} type="url" value={url} readOnly />
+          </label>
+          <div className="button-row">
+            <button className="button secondary" type="button" onClick={copyLink}>Скопіювати</button>
+            <a className="button secondary" href={shareUrl} target="_blank" rel="noreferrer"
+              onClick={event => {
+                if (!telegram?.openTelegramLink) return;
+                event.preventDefault();
+                telegram.openTelegramLink(shareUrl);
+              }}>Надіслати в Telegram</a>
+          </div>
+          {copyStatus && <p className="muted" role="status">{copyStatus}</p>}
+        </div>
       )}
     </Modal>
   );

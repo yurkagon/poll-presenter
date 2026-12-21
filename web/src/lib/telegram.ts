@@ -5,6 +5,7 @@ interface TelegramWebApp {
   setHeaderColor(color: string): void;
   setBackgroundColor(color: string): void;
   isVersionAtLeast(version: string): boolean;
+  openTelegramLink?(url: string): void;
   downloadFile?(params: { url: string; file_name: string }, callback?: (accepted: boolean) => void): void;
 }
 
