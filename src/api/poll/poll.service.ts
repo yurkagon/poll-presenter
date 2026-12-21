@@ -1,4 +1,4 @@
-import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 
 import type { Candidate, DisplaySettings, MiniAppSnapshot, RankedCandidate, TelegramVoter } from '../../../shared/types';
 import { Prisma } from '../../generated/prisma/client';
@@ -107,30 +107,32 @@ export class PollService {
     { telegramId, username, firstName, lastName }: TelegramIdentity,
     candidateId: string,
   ): Promise<boolean> {
-    try {
-      return await this.prisma.$transaction(async tx => {
-        // Hold the candidate row until the vote is saved so removal and voting cannot overlap.
-        const [candidate] = await tx.$queryRaw<Array<{ id: string }>>`
-          SELECT id FROM "christmas_vote"."candidates"
-          WHERE id = ${candidateId}::uuid AND deleted_at IS NULL
-          FOR SHARE
-        `;
-        if (!candidate) {
-          const original = await tx.vote.findUnique({ where: { telegramId }, select: { candidateId: true } });
-          if (original?.candidateId === candidateId) return false;
-          throw new NotFoundException('Participant not found');
-        }
-        await tx.vote.create({ data: { telegramId, candidateId, username, firstName, lastName } });
-        return true;
-      });
-    } catch (error) {
-      if (!(error instanceof Prisma.PrismaClientKnownRequestError)) throw error;
-      if (error.code === 'P2003') throw new NotFoundException('Participant not found');
-      if (error.code !== 'P2002') throw error;
+    return this.prisma.$transaction(async tx => {
+      // Hold the candidate row until the vote is saved so removal and voting cannot overlap.
+      const [candidate] = await tx.$queryRaw<Array<{ id: string }>>`
+        SELECT id FROM "christmas_vote"."candidates"
+        WHERE id = ${candidateId}::uuid AND deleted_at IS NULL
+        FOR SHARE
+      `;
+      if (!candidate) {
+        const original = await tx.vote.findUnique({ where: { telegramId }, select: { candidateId: true } });
+        if (original?.candidateId === candidateId) return false;
+        throw new NotFoundException('Participant not found');
+      }
 
-      const original = await this.prisma.vote.findUnique({ where: { telegramId }, select: { candidateId: true } });
-      if (original?.candidateId === candidateId) return false;
-      throw new ConflictException('This Telegram account has already voted');
-    }
+      const changed = await tx.$executeRaw`
+        INSERT INTO "christmas_vote"."votes" AS vote
+          (telegram_id, candidate_id, first_name, last_name, username)
+        VALUES (${telegramId}, ${candidateId}::uuid, ${firstName}, ${lastName}, ${username})
+        ON CONFLICT (telegram_id) DO UPDATE SET
+          candidate_id = EXCLUDED.candidate_id,
+          first_name = EXCLUDED.first_name,
+          last_name = EXCLUDED.last_name,
+          username = EXCLUDED.username,
+          created_at = EXCLUDED.created_at
+        WHERE vote.candidate_id IS DISTINCT FROM EXCLUDED.candidate_id
+      `;
+      return changed > 0;
+    });
   }
 }

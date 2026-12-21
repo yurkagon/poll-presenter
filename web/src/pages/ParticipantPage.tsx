@@ -84,7 +84,9 @@ export function ParticipantPage() {
   const [error, setError] = useState('');
   const [loadError, setLoadError] = useState(false);
   const [voting, setVoting] = useState(false);
+  const [changingVote, setChangingVote] = useState(false);
   const [query, setQuery] = useState('');
+  const voteVersion = useRef(0);
 
   useEffect(() => {
     let active = true;
@@ -95,10 +97,10 @@ export function ParticipantPage() {
   }, []);
 
   const load = useCallback(async (signal?: AbortSignal) => {
+    const version = voteVersion.current;
     const next = await api.miniApp(initData, signal);
-    if (!signal?.aborted) {
-      // A refresh that started before a vote was saved must keep its receipt.
-      setSnapshot(previous => ({ ...next, votedForId: previous?.votedForId ?? next.votedForId }));
+    if (!signal?.aborted && version === voteVersion.current) {
+      setSnapshot(next);
     }
     return next;
   }, [initData]);
@@ -162,21 +164,21 @@ export function ParticipantPage() {
   const selected = snapshot?.candidates.find(candidate => candidate.id === selectedId);
   const votedFor = snapshot?.candidates.find(candidate => candidate.id === snapshot.votedForId);
   const invitation = snapshot?.candidates.find(candidate => candidate.id === invitationId);
+  const hasVoted = Boolean(snapshot?.votedForId);
+  const canChoose = !hasVoted || changingVote;
 
   async function confirmVote() {
-    if (!selected || voting || snapshot.votedForId) return;
+    if (!selected || voting || !canChoose) return;
     setVoting(true);
     setError('');
     try {
       const result = await api.vote(initData, selected.id);
+      voteVersion.current += 1;
       setSnapshot(previous => ({ ...previous, votedForId: result.votedForId }));
       setSelectedId(null);
+      setChangingVote(false);
     } catch (error) {
-      if (error instanceof ApiError && error.status === 409) {
-        await load().catch(() => null);
-        setSelectedId(null);
-        setError('З цього акаунта вже проголосували.');
-      } else if (error instanceof ApiError && error.status === 401) {
+      if (error instanceof ApiError && error.status === 401) {
         setError('Сеанс завершився. Відкрий голосування з Telegram ще раз.');
       } else if (error instanceof ApiError && error.status === 404) {
         await load().catch(() => null);
@@ -206,18 +208,22 @@ export function ParticipantPage() {
         )}
         {!snapshot && initData !== '' && !loadError && <p role="status">Завантаження…</p>}
         {error && <p className="error" role="alert">{error}</p>}
-        {snapshot?.votedForId && (
+        {hasVoted && (
           <div className="panel phone-panel voted" role="status">
             <strong>Голос зараховано</strong>
             <p>{votedFor ? `${votedFor.firstName} ${votedFor.lastName}` : 'Учасника знято з голосування.'}</p>
+            {!changingVote && <button className="button secondary" type="button" onClick={() => {
+              setQuery('');
+              setChangingVote(true);
+            }}>Переголосувати</button>}
           </div>
         )}
-        {selected && !snapshot.votedForId ? (
+        {selected && canChoose ? (
           <section className="panel phone-panel vote-confirm" aria-labelledby="confirm-heading">
             <h2 id="confirm-heading">{selected.firstName} {selected.lastName}</h2>
-            <p>Підтвердь свій голос за цей образ.</p>
+            <p>{hasVoted ? 'Новий голос замінить попередній.' : 'Підтвердь свій голос за цей образ.'}</p>
             <button className="button" type="button" disabled={voting} onClick={confirmVote}>
-              {voting ? 'Зараховуємо…' : 'Підтвердити голос'}
+              {voting ? 'Зараховуємо…' : hasVoted ? 'Підтвердити новий голос' : 'Підтвердити голос'}
             </button>
             <button className="button secondary" type="button" disabled={voting} onClick={() => setSelectedId(null)}>
               До списку учасників
@@ -225,14 +231,18 @@ export function ParticipantPage() {
           </section>
         ) : snapshot && (
           <section className="candidate-section" aria-labelledby="candidates-heading">
-            <h2 id="candidates-heading">{snapshot.votedForId ? 'Знайди себе, щоб поширити QR' : 'За кого голосуєш?'}</h2>
+            <h2 id="candidates-heading">{canChoose ? 'За кого голосуєш?' : 'Знайди себе, щоб поширити QR'}</h2>
+            {changingVote && <button className="button secondary" type="button" onClick={() => {
+              setChangingVote(false);
+              setSelectedId(null);
+            }}>Скасувати переголосування</button>}
             <input type="search" placeholder="Ім’я або прізвище" aria-label="Знайти учасника"
               value={query} onChange={event => setQuery(event.target.value)} />
             {visible.length === 0 && <p className="muted">Учасників не знайдено.</p>}
             <ul className="candidate-list">
               {visible.map(candidate => (
                 <li className="panel candidate-card" key={candidate.id}>
-                  {snapshot.votedForId
+                  {!canChoose || candidate.id === snapshot.votedForId
                     ? <span className="candidate-name">{candidate.firstName} {candidate.lastName}</span>
                     : <button className="text-button candidate-name" type="button" onClick={() => setSelectedId(candidate.id)}>
                       {candidate.firstName} {candidate.lastName}

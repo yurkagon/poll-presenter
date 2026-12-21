@@ -47,7 +47,7 @@ function RemoveCandidateModal({ candidate, close, removed }: {
 
   return (
     <Modal title="Видалити учасника?" onClose={close}>
-      <p>{candidate.firstName} {candidate.lastName} зникне зі списку й рейтингу. Ті, хто вже проголосував за цього учасника, повторно проголосувати не зможуть.</p>
+      <p>{candidate.firstName} {candidate.lastName} зникне зі списку й рейтингу. Ті, хто вже проголосував за цього учасника, зможуть обрати іншого.</p>
       {error && <p className="error" role="alert">Не вдалося видалити учасника. Спробуй ще раз.</p>}
       <div className="button-row">
         <button className="button secondary" type="button" onClick={close} disabled={pending}>Скасувати</button>
