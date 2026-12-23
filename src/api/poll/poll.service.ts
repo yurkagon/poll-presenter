@@ -1,13 +1,14 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 
-import type { Candidate, DisplaySettings, MiniAppSnapshot, RankedCandidate, TelegramVoter } from '../../../shared/types';
+import type { Candidate, DisplaySettings, MiniAppSnapshot, RankedCandidate, RankingLimit, TelegramVoter } from '../../../shared/types';
 import { Prisma } from '../../generated/prisma/client';
 import { PrismaService } from '../../infra/prisma/prisma.service';
 import type { TelegramIdentity } from '../telegram/telegram.service';
 import type { CreateCandidateDto } from './poll.dto';
 
 const displayId = 1;
-const defaultDisplay = { showRanking: true, showQr: true };
+const defaultDisplay: DisplaySettings = { showRanking: true, showQr: true, rankingLimit: 5 };
+const displayFields = { showRanking: true, showQr: true, rankingLimit: true } as const;
 const activeCandidate = { deletedAt: null };
 const candidateFields = { id: true, inviteId: true, firstName: true, lastName: true } as const;
 const alphabetical: Prisma.CandidateOrderByWithRelationInput[] = [{ lastName: 'asc' }, { firstName: 'asc' }, { id: 'asc' }];
@@ -49,27 +50,28 @@ export class PollService {
   }
 
   async getDisplay(): Promise<DisplaySettings> {
-    return await this.prisma.displaySettings.findUnique({
+    const display = await this.prisma.displaySettings.findUnique({
       where: { id: displayId },
-      select: { showRanking: true, showQr: true },
-    }) ?? defaultDisplay;
+      select: displayFields,
+    });
+    return display ? { ...display, rankingLimit: display.rankingLimit === 3 ? 3 : 5 } : defaultDisplay;
   }
 
-  async setDisplay(field: keyof DisplaySettings, visible: boolean): Promise<DisplaySettings> {
-    const change = { [field]: visible };
-    return this.prisma.displaySettings.upsert({
+  async setDisplay(change: Partial<DisplaySettings>): Promise<DisplaySettings> {
+    const display = await this.prisma.displaySettings.upsert({
       where: { id: displayId },
       update: change,
       create: { id: displayId, ...defaultDisplay, ...change },
-      select: { showRanking: true, showQr: true },
+      select: displayFields,
     });
+    return { ...display, rankingLimit: display.rankingLimit === 3 ? 3 : 5 };
   }
 
-  async rankedCandidates(stage = false): Promise<RankedCandidate[]> {
+  async rankedCandidates(limit?: RankingLimit): Promise<RankedCandidate[]> {
     const candidates = await this.prisma.candidate.findMany({
-      where: { ...activeCandidate, ...(stage ? { votes: { some: {} } } : {}) },
-      take: stage ? 5 : undefined,
-      orderBy: stage ? [{ votes: { _count: 'desc' } }, ...alphabetical] : alphabetical,
+      where: { ...activeCandidate, ...(limit ? { votes: { some: {} } } : {}) },
+      take: limit,
+      orderBy: limit ? [{ votes: { _count: 'desc' } }, ...alphabetical] : alphabetical,
       select: { ...candidateFields, _count: { select: { votes: true } } },
     });
     return candidates.map(({ _count, ...candidate }) => ({ ...candidate, votes: _count.votes }));

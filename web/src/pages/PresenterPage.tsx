@@ -44,7 +44,7 @@ export function PresenterPage() {
         {snapshot && (showRanking || showQr) && (
           <div className={`stage-content ${showRanking && showQr ? 'stage-content--split' : ''}`}>
             {showRanking && (
-              <section className="stage-ranking" aria-label="П’ять лідерів голосування">
+              <section className="stage-ranking" aria-label={`Топ-${snapshot.rankingLimit} голосування`}>
                 {snapshot.top.length === 0 ? <p className="stage-empty">Поки немає голосів</p> : (
                   <ol className="rank-list">
                     {snapshot.top.map((candidate, index) => (

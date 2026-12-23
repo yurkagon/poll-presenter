@@ -210,6 +210,14 @@ input::placeholder { color: var(--muted); }
 .admin-panel { display: grid; align-content: start; gap: 14px; padding: clamp(14px, 2.2vw, 22px); }
 .add-form { display: grid; grid-template-columns: 1fr 1fr auto; align-items: end; gap: 10px; }
 .toggle-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 34px; }
+.ranking-select {
+  color: #fff;
+  background: var(--card);
+  border: 1px solid #727179;
+  border-radius: 12px;
+  padding: 8px 12px;
+  font: inherit;
+}
 .toggle-row input {
   flex: 0 0 auto;
   appearance: none;

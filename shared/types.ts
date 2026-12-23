@@ -9,9 +9,13 @@ export interface RankedCandidate extends Candidate {
   votes: number;
 }
 
+export type RankingLimit = 3 | 5;
+export type DisplayVisibilityField = 'showRanking' | 'showQr';
+
 export interface DisplaySettings {
   showRanking: boolean;
   showQr: boolean;
+  rankingLimit: RankingLimit;
 }
 
 export interface StageSnapshot extends DisplaySettings {

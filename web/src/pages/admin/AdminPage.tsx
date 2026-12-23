@@ -9,7 +9,7 @@ import { ApiError, api } from '@/lib/api';
 import { useLivePoll } from '@/lib/socket';
 
 const displayFields = [
-  { field: 'showRanking', label: 'Показувати топ-5' },
+  { field: 'showRanking', label: 'Показувати рейтинг' },
   { field: 'showQr', label: 'Показувати QR для голосування' },
 ] as const;
 
@@ -207,14 +207,14 @@ export function AdminPage() {
     }
   }
 
-  async function changeDisplay(field: keyof DisplaySettings, visible: boolean) {
+  async function changeDisplay(change: Partial<DisplaySettings>, save: () => Promise<DisplaySettings>) {
     const previous = settings;
     pending.current?.abort();
-    setSettings({ ...previous, [field]: visible });
+    setSettings({ ...previous, ...change });
     setSavingDisplay(true);
     setDisplayError('');
     try {
-      const updated = await api.admin.setDisplay(field, visible);
+      const updated = await save();
       pending.current?.abort();
       setSettings(updated);
       refresh();
@@ -255,9 +255,23 @@ export function AdminPage() {
               <label className="toggle-row" key={field}>
                 <span>{label}</span>
                 <input type="checkbox" role="switch" checked={settings?.[field] ?? false}
-                  disabled={!settings || savingDisplay} onChange={event => changeDisplay(field, event.target.checked)} />
+                  disabled={!settings || savingDisplay} onChange={event => {
+                    const visible = event.target.checked;
+                    changeDisplay({ [field]: visible }, () => api.admin.setDisplay(field, visible));
+                  }} />
               </label>
             ))}
+            <label className="toggle-row">
+              <span>Скільки учасників показувати</span>
+              <select className="ranking-select" value={settings?.rankingLimit ?? 5}
+                disabled={!settings || savingDisplay} onChange={event => {
+                  const rankingLimit = event.target.value === '3' ? 3 : 5;
+                  changeDisplay({ rankingLimit }, () => api.admin.setRankingLimit(rankingLimit));
+                }}>
+                <option value={3}>Топ-3</option>
+                <option value={5}>Топ-5</option>
+              </select>
+            </label>
             {displayError && <p className="error" role="alert">{displayError}</p>}
           </section>
           <section className="panel admin-panel" aria-labelledby="add-heading">

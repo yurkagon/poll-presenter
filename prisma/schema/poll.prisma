@@ -26,9 +26,10 @@ model Vote {
 }
 
 model DisplaySettings {
-  id          Int     @id
-  showRanking Boolean @default(true) @map("show_ranking")
-  showQr      Boolean @default(true) @map("show_qr")
+  id           Int     @id
+  showRanking  Boolean @default(true) @map("show_ranking")
+  showQr       Boolean @default(true) @map("show_qr")
+  rankingLimit Int     @default(5) @map("ranking_limit")
 
   @@map("display_settings")
   @@schema("christmas_vote")

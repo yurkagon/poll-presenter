@@ -7,7 +7,7 @@ import type { StageSnapshot } from '../../../shared/types';
 import { Authorization } from '../../common/decorators/authorization.decorator';
 import { RealtimeGateway } from '../realtime/realtime.gateway';
 import { TelegramService } from '../telegram/telegram.service';
-import { CastVoteDto, CreateCandidateDto, UpdateDisplayDto } from './poll.dto';
+import { CastVoteDto, CreateCandidateDto, UpdateDisplayDto, UpdateRankingLimitDto } from './poll.dto';
 import { PollService } from './poll.service';
 import { renderStory } from './story-image';
 
@@ -25,7 +25,7 @@ export class PollController {
     return {
       ...settings,
       joinUrl: settings.showQr ? this.telegram.joinUrl : null,
-      top: settings.showRanking ? await this.poll.rankedCandidates(true) : [],
+      top: settings.showRanking ? await this.poll.rankedCandidates(settings.rankingLimit) : [],
     };
   }
 
@@ -113,7 +113,15 @@ export class PollController {
   @Authorization()
   @Patch('admin/display')
   async setDisplay(@Body() settings: UpdateDisplayDto) {
-    const display = await this.poll.setDisplay(settings.field, settings.visible);
+    const display = await this.poll.setDisplay({ [settings.field]: settings.visible });
+    this.realtime.notifyPollUpdated();
+    return display;
+  }
+
+  @Authorization()
+  @Patch('admin/display/ranking-limit')
+  async setRankingLimit(@Body() { rankingLimit }: UpdateRankingLimitDto) {
+    const display = await this.poll.setDisplay({ rankingLimit });
     this.realtime.notifyPollUpdated();
     return display;
   }

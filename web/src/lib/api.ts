@@ -1,5 +1,5 @@
 import type {
-  Candidate, DisplaySettings, MiniAppSnapshot, RankedCandidate, StageSnapshot, TelegramVoter,
+  Candidate, DisplaySettings, DisplayVisibilityField, MiniAppSnapshot, RankedCandidate, RankingLimit, StageSnapshot, TelegramVoter,
 } from '@shared/types';
 
 export class ApiError extends Error {
@@ -67,7 +67,9 @@ export const api = {
     voters: (id: string, signal?: AbortSignal) =>
       request<TelegramVoter[]>(`/admin/candidates/${id}/voters`, { signal }, true),
     display: (signal?: AbortSignal) => request<DisplaySettings>('/admin/display', { signal }, true),
-    setDisplay: (field: keyof DisplaySettings, visible: boolean) =>
+    setDisplay: (field: DisplayVisibilityField, visible: boolean) =>
       request<DisplaySettings>('/admin/display', json('PATCH', { field, visible }), true),
+    setRankingLimit: (rankingLimit: RankingLimit) =>
+      request<DisplaySettings>('/admin/display/ranking-limit', json('PATCH', { rankingLimit }), true),
   },
 };
