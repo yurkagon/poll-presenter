@@ -9,7 +9,7 @@ import type { CreateCandidateDto } from './poll.dto';
 const displayId = 1;
 const defaultDisplay = { showRanking: true, showQr: true };
 const activeCandidate = { deletedAt: null };
-const candidateFields = { id: true, firstName: true, lastName: true } as const;
+const candidateFields = { id: true, inviteId: true, firstName: true, lastName: true } as const;
 const alphabetical: Prisma.CandidateOrderByWithRelationInput[] = [{ lastName: 'asc' }, { firstName: 'asc' }, { id: 'asc' }];
 
 @Injectable()
@@ -89,17 +89,17 @@ export class PollService {
     }));
   }
 
-  async miniApp({ telegramId, invitedCandidateId }: TelegramIdentity): Promise<MiniAppSnapshot> {
+  async miniApp({ telegramId, startParam }: TelegramIdentity): Promise<MiniAppSnapshot> {
     const [candidates, vote] = await Promise.all([
       this.prisma.candidate.findMany({ where: activeCandidate, select: candidateFields, orderBy: alphabetical }),
       this.prisma.vote.findUnique({ where: { telegramId }, select: { candidateId: true } }),
     ]);
+    const invited = candidates.find(candidate =>
+      String(candidate.inviteId) === startParam || `guest_${candidate.id}` === startParam);
     return {
       candidates,
       votedForId: vote?.candidateId ?? null,
-      invitedCandidateId: candidates.some(candidate => candidate.id === invitedCandidateId)
-        ? invitedCandidateId
-        : null,
+      invitedCandidateId: invited?.id ?? null,
     };
   }
 

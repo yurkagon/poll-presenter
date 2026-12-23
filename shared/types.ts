@@ -1,5 +1,6 @@
 export interface Candidate {
   id: string;
+  inviteId: number;
   firstName: string;
   lastName: string;
 }

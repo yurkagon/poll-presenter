@@ -49,8 +49,8 @@ export class PollController {
 
   @Get('candidates/:id/invitation')
   async invitation(@Param('id', ParseUUIDPipe) id: string) {
-    await this.poll.getCandidate(id);
-    return { url: this.telegram.invitationUrl(id) };
+    const candidate = await this.poll.getCandidate(id);
+    return { url: this.telegram.invitationUrl(candidate.inviteId) };
   }
 
   @Get('candidates/:id/story.png')
@@ -60,7 +60,7 @@ export class PollController {
     @Res({ passthrough: true }) response: Response,
   ) {
     const candidate = await this.poll.getCandidate(id);
-    const png = await renderStory(candidate, this.telegram.invitationUrl(id));
+    const png = await renderStory(candidate, this.telegram.invitationUrl(candidate.inviteId));
     response.setHeader('Access-Control-Allow-Origin', 'https://web.telegram.org');
     response.setHeader('Cache-Control', 'no-cache');
     return new StreamableFile(png, {

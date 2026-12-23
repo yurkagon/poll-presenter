@@ -3,14 +3,13 @@ import { ConfigService } from '@nestjs/config';
 import { createHmac, timingSafeEqual } from 'node:crypto';
 
 const MAX_AGE_SECONDS = 24 * 60 * 60;
-const START_PREFIX = 'guest_';
 
 export interface TelegramIdentity {
   telegramId: bigint;
   firstName: string;
   lastName: string | null;
   username: string | null;
-  invitedCandidateId: string | null;
+  startParam: string | null;
 }
 
 @Injectable()
@@ -27,10 +26,10 @@ export class TelegramService {
     return base ? `${base}?startapp` : null;
   }
 
-  invitationUrl(candidateId: string) {
+  invitationUrl(inviteId: number) {
     const base = this.botUrl();
     if (!base) throw new ServiceUnavailableException('Telegram bot is not configured');
-    return `${base}?startapp=${START_PREFIX}${candidateId}`;
+    return `${base}?startapp=${inviteId}`;
   }
 
   authenticate(initData: string | undefined): TelegramIdentity {
@@ -67,15 +66,12 @@ export class TelegramService {
       throw invalid;
     }
 
-    const startParam = data.get('start_param');
     return {
       telegramId: BigInt(user.id),
       firstName: user.first_name,
       lastName: typeof user.last_name === 'string' ? user.last_name : null,
       username: typeof user.username === 'string' ? user.username : null,
-      invitedCandidateId: startParam?.startsWith(START_PREFIX)
-        ? startParam.slice(START_PREFIX.length)
-        : null,
+      startParam: data.get('start_param'),
     };
   }
 
